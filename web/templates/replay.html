@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trade Replay - ICT Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+    <style>
+        .bullish { color: #22c55e; }
+        .bearish { color: #ef4444; }
+        kbd {
+            background: #374151;
+            border: 1px solid #4b5563;
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+    <!-- Header -->
+    <header class="bg-gray-800 border-b border-gray-700 px-6 py-4">
+        <div class="flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-bold">Trade Replay Simulator</h1>
+                <p class="text-gray-400 text-sm">Practice ICT Patterns on Historical Data</p>
+            </div>
+            <nav class="flex gap-4">
+                <a href="/" class="text-gray-400 hover:text-white">Dashboard</a>
+                <a href="/paper" class="text-gray-400 hover:text-white">Paper Trading</a>
+                <a href="/replay" class="text-blue-400 hover:text-blue-300">Replay</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="p-6">
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+            <!-- Main Chart Area -->
+            <div class="lg:col-span-3 space-y-4">
+                <!-- Controls -->
+                <div class="bg-gray-800 rounded-lg p-4">
+                    <div class="flex flex-wrap items-center gap-4">
+                        <select id="symbol-select" class="bg-gray-700 text-white px-3 py-2 rounded">
+                            <option value="BTC/USDT">BTC/USDT</option>
+                            <option value="ETH/USDT">ETH/USDT</option>
+                            <option value="SOL/USDT">SOL/USDT</option>
+                            <option value="XRP/USDT">XRP/USDT</option>
+                            <option value="BNB/USDT">BNB/USDT</option>
+                            <option value="DOGE/USDT">DOGE/USDT</option>
+                            <option value="AVAX/USDT">AVAX/USDT</option>
+                            <option value="LINK/USDT">LINK/USDT</option>
+                            <option value="SUI/USDT">SUI/USDT</option>
+                            <option value="PEPE/USDT">PEPE/USDT</option>
+                        </select>
+                        <select id="timeframe-select" class="bg-gray-700 text-white px-3 py-2 rounded">
+                            <option value="5m">5M</option>
+                            <option value="15m" selected>15M</option>
+                            <option value="1h">1H</option>
+                            <option value="4h">4H</option>
+                        </select>
+                        <button id="load-btn" class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded">Load Data</button>
+                        <div class="flex-1"></div>
+                        <div class="flex items-center gap-2">
+                            <button id="prev-btn" class="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded" title="Previous (Left Arrow)">
+                                <span>&larr;</span>
+                            </button>
+                            <button id="play-btn" class="bg-green-600 hover:bg-green-700 px-4 py-2 rounded" title="Play/Pause (Space)">
+                                <span id="play-icon">&#9654;</span>
+                            </button>
+                            <button id="next-btn" class="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded" title="Next (Right Arrow)">
+                                <span>&rarr;</span>
+                            </button>
+                        </div>
+                        <select id="speed-select" class="bg-gray-700 text-white px-3 py-2 rounded">
+                            <option value="2000">Slow (2s)</option>
+                            <option value="1000" selected>Normal (1s)</option>
+                            <option value="500">Fast (0.5s)</option>
+                            <option value="200">Very Fast (0.2s)</option>
+                        </select>
+                    </div>
+                    <div class="mt-4 flex items-center gap-4">
+                        <div class="flex-1">
+                            <input type="range" id="progress-slider" min="0" max="100" value="0" class="w-full">
+                        </div>
+                        <span id="candle-count" class="text-gray-400 text-sm">0 / 0</span>
+                    </div>
+                </div>
+
+                <!-- Chart -->
+                <div class="bg-gray-800 rounded-lg p-4">
+                    <div class="flex justify-between items-center mb-2">
+                        <div id="candle-info" class="text-sm text-gray-400">
+                            <span id="candle-time">--</span>
+                        </div>
+                        <div id="price-info" class="text-lg font-mono">
+                            O: <span id="o-price">-</span>
+                            H: <span id="h-price">-</span>
+                            L: <span id="l-price">-</span>
+                            C: <span id="c-price">-</span>
+                        </div>
+                    </div>
+                    <div id="chart" style="height: 500px;"></div>
+                </div>
+
+                <!-- Trade Entry -->
+                <div class="bg-gray-800 rounded-lg p-4">
+                    <h3 class="font-semibold mb-3">Take a Trade</h3>
+                    <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+                        <button id="mark-long" class="bg-green-600 hover:bg-green-700 px-4 py-3 rounded font-semibold">
+                            LONG <kbd class="ml-2">L</kbd>
+                        </button>
+                        <button id="mark-short" class="bg-red-600 hover:bg-red-700 px-4 py-3 rounded font-semibold">
+                            SHORT <kbd class="ml-2">S</kbd>
+                        </button>
+                        <button id="mark-ob" class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded text-sm">
+                            Mark OB <kbd class="ml-1">O</kbd>
+                        </button>
+                        <button id="mark-fvg" class="bg-purple-600 hover:bg-purple-700 px-4 py-2 rounded text-sm">
+                            Mark FVG <kbd class="ml-1">F</kbd>
+                        </button>
+                        <button id="mark-liq" class="bg-yellow-600 hover:bg-yellow-700 px-4 py-2 rounded text-sm">
+                            Mark Liquidity <kbd class="ml-1">Q</kbd>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel -->
+            <div class="space-y-4">
+                <!-- Session Stats -->
+                <div class="bg-gray-800 rounded-lg p-4">
+                    <h2 class="font-semibold mb-3">Session Stats</h2>
+                    <div class="space-y-2">
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Trades Taken</span>
+                            <span id="trades-taken" class="font-mono">0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Wins</span>
+                            <span id="wins" class="font-mono bullish">0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Losses</span>
+                            <span id="losses" class="font-mono bearish">0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Win Rate</span>
+                            <span id="replay-winrate" class="font-mono">0%</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Total R</span>
+                            <span id="total-r" class="font-mono">0R</span>
+                        </div>
+                    </div>
+                    <button id="reset-session" class="w-full mt-4 bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded text-sm">Reset Session</button>
+                </div>
+
+                <!-- Marked Levels -->
+                <div class="bg-gray-800 rounded-lg p-4">
+                    <h2 class="font-semibold mb-3">Marked Levels</h2>
+                    <div id="marked-levels" class="space-y-2 max-h-48 overflow-y-auto text-sm">
+                        <div class="text-gray-400 text-center py-2">No levels marked</div>
+                    </div>
+                    <button id="clear-marks" class="w-full mt-3 bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded text-sm">Clear All Marks</button>
+                </div>
+
+                <!-- Trade Log -->
+                <div class="bg-gray-800 rounded-lg p-4">
+                    <h2 class="font-semibold mb-3">Trade Log</h2>
+                    <div id="trade-log" class="space-y-2 max-h-64 overflow-y-auto text-sm">
+                        <div class="text-gray-400 text-center py-2">No trades logged</div>
+                    </div>
+                </div>
+
+                <!-- Keyboard Shortcuts -->
+                <div class="bg-gray-800 rounded-lg p-4">
+                    <h2 class="font-semibold mb-3">Keyboard Shortcuts</h2>
+                    <div class="text-sm space-y-1 text-gray-400">
+                        <div><kbd>Space</kbd> Play/Pause</div>
+                        <div><kbd>&larr;</kbd> Previous candle</div>
+                        <div><kbd>&rarr;</kbd> Next candle</div>
+                        <div><kbd>L</kbd> Mark Long entry</div>
+                        <div><kbd>S</kbd> Mark Short entry</div>
+                        <div><kbd>O</kbd> Mark Order Block</div>
+                        <div><kbd>F</kbd> Mark FVG</div>
+                        <div><kbd>Q</kbd> Mark Liquidity</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // State
+        let chart = null;
+        let candleSeries = null;
+        let allCandles = [];
+        let visibleCandles = [];
+        let currentIndex = 0;
+        let isPlaying = false;
+        let playInterval = null;
+        let playSpeed = 1000;
+        let marks = [];
+        let trades = [];
+        let lineSeries = [];
+
+        // Stats
+        let stats = { trades: 0, wins: 0, losses: 0, totalR: 0 };
+
+        function initChart() {
+            const container = document.getElementById('chart');
+            chart = LightweightCharts.createChart(container, {
+                width: container.clientWidth,
+                height: 500,
+                layout: {
+                    background: { color: '#1f2937' },
+                    textColor: '#d1d5db',
+                },
+                grid: {
+                    vertLines: { color: '#374151' },
+                    horzLines: { color: '#374151' },
+                },
+                crosshair: {
+                    mode: LightweightCharts.CrosshairMode.Normal,
+                },
+                rightPriceScale: { borderColor: '#374151' },
+                timeScale: { borderColor: '#374151', timeVisible: true },
+            });
+
+            candleSeries = chart.addCandlestickSeries({
+                upColor: '#22c55e',
+                downColor: '#ef4444',
+                borderUpColor: '#22c55e',
+                borderDownColor: '#ef4444',
+                wickUpColor: '#22c55e',
+                wickDownColor: '#ef4444',
+            });
+
+            window.addEventListener('resize', () => {
+                chart.applyOptions({ width: container.clientWidth });
+            });
+        }
+
+        async function loadData() {
+            const symbol = document.getElementById('symbol-select').value.replace('/', '_');
+            const timeframe = document.getElementById('timeframe-select').value;
+
+            try {
+                const response = await fetch(`/api/replay/data/${symbol}?timeframe=${timeframe}`);
+                const data = await response.json();
+
+                allCandles = data.candles;
+                currentIndex = 50; // Start with some candles visible
+                visibleCandles = allCandles.slice(0, currentIndex);
+
+                candleSeries.setData(visibleCandles);
+                chart.timeScale().fitContent();
+
+                updateProgress();
+                updateCandleInfo();
+
+            } catch (error) {
+                console.error('Error loading data:', error);
+                alert('Error loading replay data');
+            }
+        }
+
+        function nextCandle() {
+            if (currentIndex >= allCandles.length) {
+                stopPlayback();
+                return;
+            }
+
+            currentIndex++;
+            visibleCandles = allCandles.slice(0, currentIndex);
+            candleSeries.setData(visibleCandles);
+
+            // Check if any open trades should be closed
+            checkTrades();
+
+            updateProgress();
+            updateCandleInfo();
+        }
+
+        function prevCandle() {
+            if (currentIndex <= 1) return;
+
+            currentIndex--;
+            visibleCandles = allCandles.slice(0, currentIndex);
+            candleSeries.setData(visibleCandles);
+
+            updateProgress();
+            updateCandleInfo();
+        }
+
+        function updateProgress() {
+            const slider = document.getElementById('progress-slider');
+            slider.max = allCandles.length;
+            slider.value = currentIndex;
+            document.getElementById('candle-count').textContent = `${currentIndex} / ${allCandles.length}`;
+        }
+
+        function updateCandleInfo() {
+            if (visibleCandles.length === 0) return;
+
+            const candle = visibleCandles[visibleCandles.length - 1];
+            const date = new Date(candle.time * 1000);
+
+            document.getElementById('candle-time').textContent = date.toLocaleString();
+            document.getElementById('o-price').textContent = candle.open.toFixed(8);
+            document.getElementById('h-price').textContent = candle.high.toFixed(8);
+            document.getElementById('l-price').textContent = candle.low.toFixed(8);
+            document.getElementById('c-price').textContent = candle.close.toFixed(8);
+
+            // Color the close price
+            const cPrice = document.getElementById('c-price');
+            cPrice.className = candle.close >= candle.open ? 'bullish' : 'bearish';
+        }
+
+        function startPlayback() {
+            isPlaying = true;
+            document.getElementById('play-icon').innerHTML = '&#10074;&#10074;';
+            playInterval = setInterval(nextCandle, playSpeed);
+        }
+
+        function stopPlayback() {
+            isPlaying = false;
+            document.getElementById('play-icon').innerHTML = '&#9654;';
+            if (playInterval) {
+                clearInterval(playInterval);
+                playInterval = null;
+            }
+        }
+
+        function togglePlayback() {
+            if (isPlaying) {
+                stopPlayback();
+            } else {
+                startPlayback();
+            }
+        }
+
+        function markLevel(type) {
+            if (visibleCandles.length === 0) return;
+
+            const candle = visibleCandles[visibleCandles.length - 1];
+            const price = candle.close;
+
+            const mark = {
+                type: type,
+                price: price,
+                time: candle.time,
+                candleIndex: currentIndex,
+            };
+
+            marks.push(mark);
+
+            // Add to chart
+            const color = {
+                'ob': '#3b82f6',
+                'fvg': '#8b5cf6',
+                'liq': '#eab308',
+            }[type] || '#ffffff';
+
+            const line = candleSeries.createPriceLine({
+                price: price,
+                color: color,
+                lineWidth: 1,
+                lineStyle: 2,
+                axisLabelVisible: true,
+                title: type.toUpperCase(),
+            });
+
+            lineSeries.push(line);
+            updateMarkedLevels();
+        }
+
+        function markTrade(direction) {
+            if (visibleCandles.length === 0) return;
+
+            const candle = visibleCandles[visibleCandles.length - 1];
+            const entryPrice = candle.close;
+
+            const trade = {
+                direction: direction,
+                entryPrice: entryPrice,
+                entryTime: candle.time,
+                entryIndex: currentIndex,
+                status: 'open',
+                sl: direction === 'long' ? entryPrice * 0.99 : entryPrice * 1.01,  // 1% default SL
+                tp: direction === 'long' ? entryPrice * 1.02 : entryPrice * 0.98,  // 2% default TP (1:2 R:R)
+            };
+
+            trades.push(trade);
+            stats.trades++;
+
+            // Add entry marker
+            const marker = {
+                time: candle.time,
+                position: direction === 'long' ? 'belowBar' : 'aboveBar',
+                color: direction === 'long' ? '#22c55e' : '#ef4444',
+                shape: direction === 'long' ? 'arrowUp' : 'arrowDown',
+                text: direction.toUpperCase(),
+            };
+            candleSeries.setMarkers([...candleSeries.markers() || [], marker]);
+
+            // Add SL/TP lines
+            const slLine = candleSeries.createPriceLine({
+                price: trade.sl,
+                color: '#ef4444',
+                lineWidth: 1,
+                lineStyle: 2,
+                title: 'SL',
+            });
+
+            const tpLine = candleSeries.createPriceLine({
+                price: trade.tp,
+                color: '#22c55e',
+                lineWidth: 1,
+                lineStyle: 2,
+                title: 'TP',
+            });
+
+            trade.slLine = slLine;
+            trade.tpLine = tpLine;
+
+            updateStats();
+            updateTradeLog();
+        }
+
+        function checkTrades() {
+            if (visibleCandles.length === 0) return;
+
+            const candle = visibleCandles[visibleCandles.length - 1];
+
+            trades.forEach(trade => {
+                if (trade.status !== 'open') return;
+
+                if (trade.direction === 'long') {
+                    if (candle.low <= trade.sl) {
+                        closeTrade(trade, 'loss', trade.sl);
+                    } else if (candle.high >= trade.tp) {
+                        closeTrade(trade, 'win', trade.tp);
+                    }
+                } else {
+                    if (candle.high >= trade.sl) {
+                        closeTrade(trade, 'loss', trade.sl);
+                    } else if (candle.low <= trade.tp) {
+                        closeTrade(trade, 'win', trade.tp);
+                    }
+                }
+            });
+        }
+
+        function closeTrade(trade, result, exitPrice) {
+            trade.status = result;
+            trade.exitPrice = exitPrice;
+            trade.exitIndex = currentIndex;
+
+            if (result === 'win') {
+                stats.wins++;
+                stats.totalR += 2; // Assuming 1:2 R:R
+            } else {
+                stats.losses++;
+                stats.totalR -= 1;
+            }
+
+            // Remove SL/TP lines
+            if (trade.slLine) candleSeries.removePriceLine(trade.slLine);
+            if (trade.tpLine) candleSeries.removePriceLine(trade.tpLine);
+
+            updateStats();
+            updateTradeLog();
+        }
+
+        function updateStats() {
+            document.getElementById('trades-taken').textContent = stats.trades;
+            document.getElementById('wins').textContent = stats.wins;
+            document.getElementById('losses').textContent = stats.losses;
+
+            const winRate = stats.trades > 0 ? ((stats.wins / stats.trades) * 100).toFixed(1) : 0;
+            document.getElementById('replay-winrate').textContent = `${winRate}%`;
+
+            const totalRText = document.getElementById('total-r');
+            totalRText.textContent = `${stats.totalR >= 0 ? '+' : ''}${stats.totalR}R`;
+            totalRText.className = `font-mono ${stats.totalR >= 0 ? 'bullish' : 'bearish'}`;
+        }
+
+        function updateMarkedLevels() {
+            const container = document.getElementById('marked-levels');
+
+            if (marks.length === 0) {
+                container.innerHTML = '<div class="text-gray-400 text-center py-2">No levels marked</div>';
+                return;
+            }
+
+            let html = '';
+            marks.forEach((mark, i) => {
+                const typeColors = { ob: 'text-blue-400', fvg: 'text-purple-400', liq: 'text-yellow-400' };
+                html += `
+                    <div class="flex justify-between items-center bg-gray-700 rounded px-2 py-1">
+                        <span class="${typeColors[mark.type] || ''}">${mark.type.toUpperCase()}</span>
+                        <span class="font-mono">${mark.price.toFixed(8)}</span>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function updateTradeLog() {
+            const container = document.getElementById('trade-log');
+
+            if (trades.length === 0) {
+                container.innerHTML = '<div class="text-gray-400 text-center py-2">No trades logged</div>';
+                return;
+            }
+
+            let html = '';
+            [...trades].reverse().forEach(trade => {
+                const dirClass = trade.direction === 'long' ? 'bullish' : 'bearish';
+                const statusClass = trade.status === 'win' ? 'bullish' : trade.status === 'loss' ? 'bearish' : 'text-gray-400';
+                html += `
+                    <div class="bg-gray-700 rounded px-2 py-1">
+                        <div class="flex justify-between">
+                            <span class="${dirClass}">${trade.direction.toUpperCase()}</span>
+                            <span class="${statusClass}">${trade.status.toUpperCase()}</span>
+                        </div>
+                        <div class="text-gray-400">@ ${trade.entryPrice.toFixed(8)}</div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function clearMarks() {
+            marks = [];
+            lineSeries.forEach(line => candleSeries.removePriceLine(line));
+            lineSeries = [];
+            updateMarkedLevels();
+        }
+
+        function resetSession() {
+            trades = [];
+            marks = [];
+            stats = { trades: 0, wins: 0, losses: 0, totalR: 0 };
+
+            clearMarks();
+            candleSeries.setMarkers([]);
+            updateStats();
+            updateTradeLog();
+
+            currentIndex = 50;
+            visibleCandles = allCandles.slice(0, currentIndex);
+            candleSeries.setData(visibleCandles);
+            updateProgress();
+            updateCandleInfo();
+        }
+
+        // Event listeners
+        document.getElementById('load-btn').addEventListener('click', loadData);
+        document.getElementById('play-btn').addEventListener('click', togglePlayback);
+        document.getElementById('next-btn').addEventListener('click', nextCandle);
+        document.getElementById('prev-btn').addEventListener('click', prevCandle);
+
+        document.getElementById('speed-select').addEventListener('change', (e) => {
+            playSpeed = parseInt(e.target.value);
+            if (isPlaying) {
+                stopPlayback();
+                startPlayback();
+            }
+        });
+
+        document.getElementById('progress-slider').addEventListener('input', (e) => {
+            stopPlayback();
+            currentIndex = parseInt(e.target.value);
+            visibleCandles = allCandles.slice(0, currentIndex);
+            candleSeries.setData(visibleCandles);
+            updateCandleInfo();
+        });
+
+        document.getElementById('mark-long').addEventListener('click', () => markTrade('long'));
+        document.getElementById('mark-short').addEventListener('click', () => markTrade('short'));
+        document.getElementById('mark-ob').addEventListener('click', () => markLevel('ob'));
+        document.getElementById('mark-fvg').addEventListener('click', () => markLevel('fvg'));
+        document.getElementById('mark-liq').addEventListener('click', () => markLevel('liq'));
+        document.getElementById('clear-marks').addEventListener('click', clearMarks);
+        document.getElementById('reset-session').addEventListener('click', resetSession);
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            // Ignore if typing in an input
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+
+            switch (e.code) {
+                case 'Space':
+                    e.preventDefault();
+                    togglePlayback();
+                    break;
+                case 'ArrowRight':
+                    e.preventDefault();
+                    nextCandle();
+                    break;
+                case 'ArrowLeft':
+                    e.preventDefault();
+                    prevCandle();
+                    break;
+                case 'KeyL':
+                    markTrade('long');
+                    break;
+                case 'KeyS':
+                    markTrade('short');
+                    break;
+                case 'KeyO':
+                    markLevel('ob');
+                    break;
+                case 'KeyF':
+                    markLevel('fvg');
+                    break;
+                case 'KeyQ':
+                    markLevel('liq');
+                    break;
+            }
+        });
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            initChart();
+            loadData();
+        });
+    </script>
+</body>
+</html>

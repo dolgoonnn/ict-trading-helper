@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Paper Trading - ICT Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+    <style>
+        .bullish { color: #22c55e; }
+        .bearish { color: #ef4444; }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+    <!-- Header -->
+    <header class="bg-gray-800 border-b border-gray-700 px-6 py-4">
+        <div class="flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-bold">Paper Trading</h1>
+                <p class="text-gray-400 text-sm">Practice with Virtual Money</p>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="bg-gray-700 px-4 py-2 rounded">
+                    <span class="text-gray-400 text-sm">Balance:</span>
+                    <span id="balance" class="text-xl font-bold ml-2">$10,000.00</span>
+                </div>
+                <nav class="flex gap-4">
+                    <a href="/" class="text-gray-400 hover:text-white">Dashboard</a>
+                    <a href="/paper" class="text-blue-400 hover:text-blue-300">Paper Trading</a>
+                    <a href="/replay" class="text-gray-400 hover:text-white">Replay</a>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="p-6">
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+            <!-- Left: Chart & Trading Panel -->
+            <div class="lg:col-span-3 space-y-6">
+                <!-- Chart -->
+                <div class="bg-gray-800 rounded-lg p-4">
+                    <div class="flex justify-between items-center mb-4">
+                        <div class="flex items-center gap-4">
+                            <select id="symbol-select" class="bg-gray-700 text-white px-3 py-2 rounded">
+                                <option value="BTC/USDT">BTC/USDT</option>
+                                <option value="ETH/USDT">ETH/USDT</option>
+                                <option value="SOL/USDT">SOL/USDT</option>
+                                <option value="XRP/USDT">XRP/USDT</option>
+                                <option value="BNB/USDT">BNB/USDT</option>
+                                <option value="DOGE/USDT">DOGE/USDT</option>
+                                <option value="AVAX/USDT">AVAX/USDT</option>
+                                <option value="LINK/USDT">LINK/USDT</option>
+                                <option value="SUI/USDT">SUI/USDT</option>
+                                <option value="PEPE/USDT">PEPE/USDT</option>
+                            </select>
+                            <span id="current-price" class="text-xl font-mono"></span>
+                        </div>
+                    </div>
+                    <div id="chart" style="height: 400px;"></div>
+                </div>
+
+                <!-- Trading Form -->
+                <div class="bg-gray-800 rounded-lg p-4">
+                    <h2 class="text-lg font-semibold mb-4">New Trade</h2>
+                    <form id="trade-form" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-gray-400 text-sm mb-1">Direction</label>
+                            <div class="flex gap-2">
+                                <button type="button" id="btn-long" class="flex-1 bg-green-600 hover:bg-green-700 px-4 py-2 rounded font-semibold">LONG</button>
+                                <button type="button" id="btn-short" class="flex-1 bg-gray-700 hover:bg-red-600 px-4 py-2 rounded font-semibold">SHORT</button>
+                            </div>
+                            <input type="hidden" id="direction" value="long">
+                        </div>
+                        <div>
+                            <label class="block text-gray-400 text-sm mb-1">Entry Price</label>
+                            <input type="number" id="entry-price" step="any" class="w-full bg-gray-700 px-3 py-2 rounded" placeholder="Market price">
+                        </div>
+                        <div>
+                            <label class="block text-gray-400 text-sm mb-1">Stop Loss</label>
+                            <input type="number" id="stop-loss" step="any" class="w-full bg-gray-700 px-3 py-2 rounded" required>
+                        </div>
+                        <div>
+                            <label class="block text-gray-400 text-sm mb-1">Take Profit</label>
+                            <input type="number" id="take-profit" step="any" class="w-full bg-gray-700 px-3 py-2 rounded" required>
+                        </div>
+                        <div>
+                            <label class="block text-gray-400 text-sm mb-1">Position Size ($)</label>
+                            <input type="number" id="size" value="100" class="w-full bg-gray-700 px-3 py-2 rounded" required>
+                        </div>
+                        <div>
+                            <label class="block text-gray-400 text-sm mb-1">Risk %</label>
+                            <input type="number" id="risk-percent" value="1" step="0.1" class="w-full bg-gray-700 px-3 py-2 rounded">
+                        </div>
+                        <div>
+                            <label class="block text-gray-400 text-sm mb-1">R:R Ratio</label>
+                            <div id="rr-ratio" class="bg-gray-700 px-3 py-2 rounded text-center font-mono">-</div>
+                        </div>
+                        <div class="flex items-end">
+                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded font-semibold">Place Trade</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Open Trades -->
+                <div class="bg-gray-800 rounded-lg p-4">
+                    <h2 class="text-lg font-semibold mb-4">Open Trades</h2>
+                    <div id="open-trades" class="space-y-2">
+                        <div class="text-gray-400 text-center py-4">No open trades</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Trade History & Stats -->
+            <div class="space-y-6">
+                <!-- Quick Stats -->
+                <div class="bg-gray-800 rounded-lg p-4">
+                    <h2 class="text-lg font-semibold mb-4">Session Stats</h2>
+                    <div class="space-y-3">
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Total Trades</span>
+                            <span id="total-trades" class="font-mono">0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Win Rate</span>
+                            <span id="win-rate" class="font-mono">0%</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Total P&L</span>
+                            <span id="total-pnl" class="font-mono">$0.00</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Best Trade</span>
+                            <span id="best-trade" class="font-mono bullish">$0.00</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Worst Trade</span>
+                            <span id="worst-trade" class="font-mono bearish">$0.00</span>
+                        </div>
+                    </div>
+                    <button id="reset-btn" class="w-full mt-4 bg-red-600 hover:bg-red-700 px-4 py-2 rounded text-sm">Reset Account</button>
+                </div>
+
+                <!-- Trade History -->
+                <div class="bg-gray-800 rounded-lg p-4">
+                    <h2 class="text-lg font-semibold mb-4">Trade History</h2>
+                    <div id="trade-history" class="space-y-2 max-h-96 overflow-y-auto">
+                        <div class="text-gray-400 text-center py-4">No trades yet</div>
+                    </div>
+                </div>
+
+                <!-- ICT Checklist -->
+                <div class="bg-gray-800 rounded-lg p-4">
+                    <h2 class="text-lg font-semibold mb-4">ICT Checklist</h2>
+                    <div class="space-y-2 text-sm">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" id="check-bias" class="rounded">
+                            <span>HTF bias aligned with trade</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" id="check-liquidity" class="rounded">
+                            <span>Liquidity taken/swept</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" id="check-choch" class="rounded">
+                            <span>CHoCH/BOS confirmed</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" id="check-entry" class="rounded">
+                            <span>Entry at OB/FVG/OTE</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" id="check-session" class="rounded">
+                            <span>In kill zone</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" id="check-rr" class="rounded">
+                            <span>Minimum 1:2 R:R</span>
+                        </label>
+                    </div>
+                    <div id="checklist-score" class="mt-4 text-center">
+                        <span class="text-gray-400">Score: </span>
+                        <span id="score-value" class="text-xl font-bold">0/6</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let chart = null;
+        let candleSeries = null;
+        let currentSymbol = 'BTC/USDT';
+        let currentPrice = 0;
+        let direction = 'long';
+        let trades = [];
+
+        // Initialize chart
+        function initChart() {
+            const container = document.getElementById('chart');
+            chart = LightweightCharts.createChart(container, {
+                width: container.clientWidth,
+                height: 400,
+                layout: {
+                    background: { color: '#1f2937' },
+                    textColor: '#d1d5db',
+                },
+                grid: {
+                    vertLines: { color: '#374151' },
+                    horzLines: { color: '#374151' },
+                },
+                rightPriceScale: { borderColor: '#374151' },
+                timeScale: { borderColor: '#374151', timeVisible: true },
+            });
+
+            candleSeries = chart.addCandlestickSeries({
+                upColor: '#22c55e',
+                downColor: '#ef4444',
+                borderUpColor: '#22c55e',
+                borderDownColor: '#ef4444',
+                wickUpColor: '#22c55e',
+                wickDownColor: '#ef4444',
+            });
+
+            window.addEventListener('resize', () => {
+                chart.applyOptions({ width: container.clientWidth });
+            });
+        }
+
+        async function loadCandles() {
+            const symbol = currentSymbol.replace('/', '_');
+            const response = await fetch(`/api/candles/${symbol}?timeframe=15m&limit=200`);
+            const data = await response.json();
+            candleSeries.setData(data.candles);
+            chart.timeScale().fitContent();
+
+            // Get current price
+            if (data.candles.length > 0) {
+                currentPrice = data.candles[data.candles.length - 1].close;
+                document.getElementById('current-price').textContent =
+                    `$${currentPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 8 })}`;
+                document.getElementById('entry-price').placeholder = currentPrice.toFixed(8);
+            }
+        }
+
+        async function loadTrades() {
+            try {
+                const response = await fetch('/api/paper/trades');
+                const data = await response.json();
+                trades = data.trades;
+
+                // Update balance
+                document.getElementById('balance').textContent = `$${data.balance.toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
+
+                // Update open trades
+                const openTrades = trades.filter(t => t.status === 'open');
+                const openContainer = document.getElementById('open-trades');
+
+                if (openTrades.length === 0) {
+                    openContainer.innerHTML = '<div class="text-gray-400 text-center py-4">No open trades</div>';
+                } else {
+                    let html = '';
+                    openTrades.forEach(trade => {
+                        const dirClass = trade.direction === 'long' ? 'bullish' : 'bearish';
+                        html += `
+                            <div class="bg-gray-700 rounded p-3">
+                                <div class="flex justify-between items-center">
+                                    <div>
+                                        <span class="font-semibold">${trade.symbol}</span>
+                                        <span class="${dirClass} ml-2">${trade.direction.toUpperCase()}</span>
+                                    </div>
+                                    <button onclick="closeTrade(${trade.id})" class="bg-red-600 hover:bg-red-700 px-3 py-1 rounded text-sm">Close</button>
+                                </div>
+                                <div class="text-sm text-gray-400 mt-2">
+                                    Entry: ${trade.entry_price.toFixed(8)} | SL: ${trade.stop_loss.toFixed(8)} | TP: ${trade.take_profit.toFixed(8)}
+                                </div>
+                                <div class="text-sm text-gray-400">Size: $${trade.size}</div>
+                            </div>
+                        `;
+                    });
+                    openContainer.innerHTML = html;
+                }
+
+                // Update history
+                const closedTrades = trades.filter(t => t.status === 'closed');
+                const historyContainer = document.getElementById('trade-history');
+
+                if (closedTrades.length === 0) {
+                    historyContainer.innerHTML = '<div class="text-gray-400 text-center py-4">No trades yet</div>';
+                } else {
+                    let html = '';
+                    closedTrades.reverse().slice(0, 20).forEach(trade => {
+                        const pnlClass = trade.pnl >= 0 ? 'bullish' : 'bearish';
+                        const pnlSign = trade.pnl >= 0 ? '+' : '';
+                        html += `
+                            <div class="bg-gray-700 rounded p-2 text-sm">
+                                <div class="flex justify-between">
+                                    <span>${trade.symbol} ${trade.direction.toUpperCase()}</span>
+                                    <span class="${pnlClass}">${pnlSign}$${trade.pnl.toFixed(2)}</span>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    historyContainer.innerHTML = html;
+                }
+
+                // Update stats
+                updateStats();
+
+            } catch (error) {
+                console.error('Error loading trades:', error);
+            }
+        }
+
+        function updateStats() {
+            const closedTrades = trades.filter(t => t.status === 'closed');
+
+            document.getElementById('total-trades').textContent = closedTrades.length;
+
+            if (closedTrades.length > 0) {
+                const wins = closedTrades.filter(t => t.pnl > 0).length;
+                const winRate = ((wins / closedTrades.length) * 100).toFixed(1);
+                document.getElementById('win-rate').textContent = `${winRate}%`;
+
+                const totalPnl = closedTrades.reduce((sum, t) => sum + t.pnl, 0);
+                const pnlClass = totalPnl >= 0 ? 'bullish' : 'bearish';
+                document.getElementById('total-pnl').textContent = `${totalPnl >= 0 ? '+' : ''}$${totalPnl.toFixed(2)}`;
+                document.getElementById('total-pnl').className = `font-mono ${pnlClass}`;
+
+                const pnls = closedTrades.map(t => t.pnl);
+                document.getElementById('best-trade').textContent = `+$${Math.max(...pnls).toFixed(2)}`;
+                document.getElementById('worst-trade').textContent = `$${Math.min(...pnls).toFixed(2)}`;
+            }
+        }
+
+        async function closeTrade(tradeId) {
+            // Use current price as exit
+            const exitPrice = currentPrice;
+            try {
+                const response = await fetch(`/api/paper/close/${tradeId}?exit_price=${exitPrice}`, {
+                    method: 'POST',
+                });
+                const data = await response.json();
+
+                const pnlClass = data.trade.pnl >= 0 ? 'bullish' : 'bearish';
+                alert(`Trade closed! P&L: ${data.trade.pnl >= 0 ? '+' : ''}$${data.trade.pnl.toFixed(2)}`);
+
+                loadTrades();
+            } catch (error) {
+                console.error('Error closing trade:', error);
+            }
+        }
+
+        // Direction buttons
+        document.getElementById('btn-long').addEventListener('click', () => {
+            direction = 'long';
+            document.getElementById('direction').value = 'long';
+            document.getElementById('btn-long').classList.replace('bg-gray-700', 'bg-green-600');
+            document.getElementById('btn-short').classList.replace('bg-red-600', 'bg-gray-700');
+        });
+
+        document.getElementById('btn-short').addEventListener('click', () => {
+            direction = 'short';
+            document.getElementById('direction').value = 'short';
+            document.getElementById('btn-short').classList.replace('bg-gray-700', 'bg-red-600');
+            document.getElementById('btn-long').classList.replace('bg-green-600', 'bg-gray-700');
+        });
+
+        // Calculate R:R on input change
+        function updateRR() {
+            const entry = parseFloat(document.getElementById('entry-price').value) || currentPrice;
+            const sl = parseFloat(document.getElementById('stop-loss').value);
+            const tp = parseFloat(document.getElementById('take-profit').value);
+
+            if (entry && sl && tp) {
+                const risk = Math.abs(entry - sl);
+                const reward = Math.abs(tp - entry);
+                const rr = (reward / risk).toFixed(2);
+                document.getElementById('rr-ratio').textContent = `1:${rr}`;
+
+                // Auto-check R:R in checklist
+                document.getElementById('check-rr').checked = parseFloat(rr) >= 2;
+                updateChecklistScore();
+            }
+        }
+
+        ['entry-price', 'stop-loss', 'take-profit'].forEach(id => {
+            document.getElementById(id).addEventListener('input', updateRR);
+        });
+
+        // Checklist scoring
+        function updateChecklistScore() {
+            const checks = [
+                'check-bias', 'check-liquidity', 'check-choch',
+                'check-entry', 'check-session', 'check-rr'
+            ];
+            const checked = checks.filter(id => document.getElementById(id).checked).length;
+            document.getElementById('score-value').textContent = `${checked}/6`;
+        }
+
+        document.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+            cb.addEventListener('change', updateChecklistScore);
+        });
+
+        // Trade form submission
+        document.getElementById('trade-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const entry = parseFloat(document.getElementById('entry-price').value) || currentPrice;
+            const sl = parseFloat(document.getElementById('stop-loss').value);
+            const tp = parseFloat(document.getElementById('take-profit').value);
+            const size = parseFloat(document.getElementById('size').value);
+
+            // Validate
+            if (direction === 'long' && (sl >= entry || tp <= entry)) {
+                alert('Invalid levels for long: SL must be below entry, TP above');
+                return;
+            }
+            if (direction === 'short' && (sl <= entry || tp >= entry)) {
+                alert('Invalid levels for short: SL must be above entry, TP below');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/paper/trade', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        symbol: currentSymbol,
+                        direction: direction,
+                        entry_price: entry,
+                        stop_loss: sl,
+                        take_profit: tp,
+                        size: size,
+                    }),
+                });
+
+                const data = await response.json();
+                alert(`Trade placed! ID: ${data.trade.id}`);
+
+                // Reset form
+                document.getElementById('stop-loss').value = '';
+                document.getElementById('take-profit').value = '';
+                document.getElementById('rr-ratio').textContent = '-';
+
+                loadTrades();
+            } catch (error) {
+                console.error('Error placing trade:', error);
+                alert('Error placing trade');
+            }
+        });
+
+        // Reset button
+        document.getElementById('reset-btn').addEventListener('click', async () => {
+            if (confirm('Reset paper trading account? This will clear all trades.')) {
+                await fetch('/api/paper/reset', { method: 'POST' });
+                loadTrades();
+            }
+        });
+
+        // Symbol change
+        document.getElementById('symbol-select').addEventListener('change', (e) => {
+            currentSymbol = e.target.value;
+            loadCandles();
+        });
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            initChart();
+            loadCandles();
+            loadTrades();
+
+            // Refresh price every 10 seconds
+            setInterval(loadCandles, 10000);
+        });
+    </script>
+</body>
+</html>

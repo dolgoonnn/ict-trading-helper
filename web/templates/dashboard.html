@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ICT Trading Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+    <style>
+        .pulse { animation: pulse 2s infinite; }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .bullish { color: #22c55e; }
+        .bearish { color: #ef4444; }
+        .neutral { color: #6b7280; }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+    <!-- Header -->
+    <header class="bg-gray-800 border-b border-gray-700 px-6 py-4">
+        <div class="flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-bold">ICT Trading Dashboard</h1>
+                <p class="text-gray-400 text-sm">Real-time Market Analysis</p>
+            </div>
+            <div class="flex items-center gap-4">
+                <div id="connection-status" class="flex items-center gap-2">
+                    <span class="w-2 h-2 bg-red-500 rounded-full"></span>
+                    <span class="text-sm text-gray-400">Disconnected</span>
+                </div>
+                <div id="session-info" class="text-sm text-gray-400"></div>
+                <nav class="flex gap-4">
+                    <a href="/" class="text-blue-400 hover:text-blue-300">Dashboard</a>
+                    <a href="/paper" class="text-gray-400 hover:text-white">Paper Trading</a>
+                    <a href="/replay" class="text-gray-400 hover:text-white">Replay</a>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="p-6">
+        <!-- Price Ticker -->
+        <div class="mb-6 overflow-x-auto">
+            <div id="price-ticker" class="flex gap-4 pb-2">
+                <!-- Prices will be populated here -->
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Left Column: Chart -->
+            <div class="lg:col-span-2 bg-gray-800 rounded-lg p-4">
+                <div class="flex justify-between items-center mb-4">
+                    <div class="flex items-center gap-4">
+                        <select id="symbol-select" class="bg-gray-700 text-white px-3 py-2 rounded">
+                            <option value="BTC/USDT">BTC/USDT</option>
+                            <option value="ETH/USDT">ETH/USDT</option>
+                            <option value="SOL/USDT">SOL/USDT</option>
+                            <option value="XRP/USDT">XRP/USDT</option>
+                            <option value="BNB/USDT">BNB/USDT</option>
+                            <option value="DOGE/USDT">DOGE/USDT</option>
+                            <option value="AVAX/USDT">AVAX/USDT</option>
+                            <option value="LINK/USDT">LINK/USDT</option>
+                            <option value="SUI/USDT">SUI/USDT</option>
+                            <option value="PEPE/USDT">PEPE/USDT</option>
+                        </select>
+                        <div class="flex gap-2">
+                            <button class="tf-btn bg-gray-700 px-3 py-1 rounded text-sm" data-tf="5m">5M</button>
+                            <button class="tf-btn bg-blue-600 px-3 py-1 rounded text-sm" data-tf="15m">15M</button>
+                            <button class="tf-btn bg-gray-700 px-3 py-1 rounded text-sm" data-tf="1h">1H</button>
+                            <button class="tf-btn bg-gray-700 px-3 py-1 rounded text-sm" data-tf="4h">4H</button>
+                        </div>
+                    </div>
+                    <div id="current-price" class="text-xl font-mono"></div>
+                </div>
+                <div id="chart" style="height: 500px;"></div>
+            </div>
+
+            <!-- Right Column: Analysis -->
+            <div class="space-y-6">
+                <!-- ICT Analysis Panel -->
+                <div class="bg-gray-800 rounded-lg p-4">
+                    <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+                        <span>ICT Analysis</span>
+                        <span id="analysis-loading" class="hidden w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></span>
+                    </h2>
+                    <div id="analysis-panel" class="space-y-4">
+                        <!-- Analysis will be populated here -->
+                        <div class="text-gray-400 text-center py-8">Select a pair to view analysis</div>
+                    </div>
+                </div>
+
+                <!-- Market Structure -->
+                <div class="bg-gray-800 rounded-lg p-4">
+                    <h2 class="text-lg font-semibold mb-4">Market Structure</h2>
+                    <div id="structure-panel" class="grid grid-cols-2 gap-4">
+                        <div class="bg-gray-700 rounded p-3">
+                            <div class="text-gray-400 text-xs mb-1">4H Bias</div>
+                            <div id="htf-bias" class="text-lg font-semibold">-</div>
+                        </div>
+                        <div class="bg-gray-700 rounded p-3">
+                            <div class="text-gray-400 text-xs mb-1">15M Bias</div>
+                            <div id="ltf-bias" class="text-lg font-semibold">-</div>
+                        </div>
+                        <div class="bg-gray-700 rounded p-3">
+                            <div class="text-gray-400 text-xs mb-1">Latest Break</div>
+                            <div id="latest-break" class="text-lg font-semibold">-</div>
+                        </div>
+                        <div class="bg-gray-700 rounded p-3">
+                            <div class="text-gray-400 text-xs mb-1">Position</div>
+                            <div id="fib-position" class="text-lg font-semibold">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Active Zones -->
+                <div class="bg-gray-800 rounded-lg p-4">
+                    <h2 class="text-lg font-semibold mb-4">Active Zones</h2>
+                    <div id="zones-panel" class="space-y-2">
+                        <div class="flex justify-between items-center">
+                            <span class="text-gray-400">Bullish OBs</span>
+                            <span id="bullish-obs" class="font-mono">0</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-gray-400">Bearish OBs</span>
+                            <span id="bearish-obs" class="font-mono">0</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-gray-400">Bullish FVGs</span>
+                            <span id="bullish-fvgs" class="font-mono">0</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-gray-400">Bearish FVGs</span>
+                            <span id="bearish-fvgs" class="font-mono">0</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-gray-400">Buy-side Liq</span>
+                            <span id="buy-liq" class="font-mono">0</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-gray-400">Sell-side Liq</span>
+                            <span id="sell-liq" class="font-mono">0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Section: All Pairs Overview -->
+        <div class="mt-6 bg-gray-800 rounded-lg p-4">
+            <h2 class="text-lg font-semibold mb-4">All Pairs Overview</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-gray-400 border-b border-gray-700">
+                            <th class="text-left py-2 px-3">Pair</th>
+                            <th class="text-left py-2 px-3">Price</th>
+                            <th class="text-left py-2 px-3">Change</th>
+                            <th class="text-left py-2 px-3">HTF Bias</th>
+                            <th class="text-left py-2 px-3">LTF Bias</th>
+                            <th class="text-left py-2 px-3">OBs</th>
+                            <th class="text-left py-2 px-3">FVGs</th>
+                            <th class="text-left py-2 px-3">Score</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pairs-table">
+                        <!-- Pairs will be populated here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Alerts Panel -->
+        <div class="mt-6 bg-gray-800 rounded-lg p-4">
+            <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+                Recent Alerts
+                <span id="alerts-live" class="w-2 h-2 bg-green-500 rounded-full pulse"></span>
+            </h2>
+            <div id="alerts-panel" class="space-y-2 max-h-48 overflow-y-auto">
+                <div class="text-gray-400 text-center py-4">No recent alerts</div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // State
+        let chart = null;
+        let candleSeries = null;
+        let currentSymbol = 'BTC/USDT';
+        let currentTimeframe = '15m';
+        let priceWs = null;
+        let analysisWs = null;
+
+        // Initialize chart
+        function initChart() {
+            const container = document.getElementById('chart');
+            chart = LightweightCharts.createChart(container, {
+                width: container.clientWidth,
+                height: 500,
+                layout: {
+                    background: { color: '#1f2937' },
+                    textColor: '#d1d5db',
+                },
+                grid: {
+                    vertLines: { color: '#374151' },
+                    horzLines: { color: '#374151' },
+                },
+                crosshair: {
+                    mode: LightweightCharts.CrosshairMode.Normal,
+                },
+                rightPriceScale: {
+                    borderColor: '#374151',
+                },
+                timeScale: {
+                    borderColor: '#374151',
+                    timeVisible: true,
+                },
+            });
+
+            candleSeries = chart.addCandlestickSeries({
+                upColor: '#22c55e',
+                downColor: '#ef4444',
+                borderUpColor: '#22c55e',
+                borderDownColor: '#ef4444',
+                wickUpColor: '#22c55e',
+                wickDownColor: '#ef4444',
+            });
+
+            // Responsive
+            window.addEventListener('resize', () => {
+                chart.applyOptions({ width: container.clientWidth });
+            });
+        }
+
+        // Load candle data
+        async function loadCandles() {
+            const symbol = currentSymbol.replace('/', '_');
+            const response = await fetch(`/api/candles/${symbol}?timeframe=${currentTimeframe}&limit=200`);
+            const data = await response.json();
+            candleSeries.setData(data.candles);
+            chart.timeScale().fitContent();
+        }
+
+        // Load analysis
+        async function loadAnalysis() {
+            document.getElementById('analysis-loading').classList.remove('hidden');
+            const symbol = currentSymbol.replace('/', '_');
+
+            try {
+                const response = await fetch(`/api/analysis/${symbol}`);
+                const data = await response.json();
+
+                // Update current price
+                document.getElementById('current-price').textContent =
+                    `$${data.current_price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 8 })}`;
+
+                // Market structure
+                const htfBias = document.getElementById('htf-bias');
+                htfBias.textContent = data.market_structure.htf_bias.toUpperCase();
+                htfBias.className = `text-lg font-semibold ${data.market_structure.htf_bias === 'bullish' ? 'bullish' : data.market_structure.htf_bias === 'bearish' ? 'bearish' : 'neutral'}`;
+
+                const ltfBias = document.getElementById('ltf-bias');
+                ltfBias.textContent = data.market_structure.ltf_bias.toUpperCase();
+                ltfBias.className = `text-lg font-semibold ${data.market_structure.ltf_bias === 'bullish' ? 'bullish' : data.market_structure.ltf_bias === 'bearish' ? 'bearish' : 'neutral'}`;
+
+                document.getElementById('latest-break').textContent =
+                    data.market_structure.latest_break ? data.market_structure.latest_break.toUpperCase() : '-';
+
+                // Fibonacci
+                let position = '-';
+                if (data.fibonacci.in_ote) position = 'OTE Zone';
+                else if (data.fibonacci.is_premium) position = 'Premium';
+                else if (data.fibonacci.is_discount) position = 'Discount';
+                document.getElementById('fib-position').textContent = position;
+
+                // Zones
+                document.getElementById('bullish-obs').textContent = data.order_blocks.bullish.length;
+                document.getElementById('bearish-obs').textContent = data.order_blocks.bearish.length;
+                document.getElementById('bullish-fvgs').textContent = data.fvgs.bullish.length;
+                document.getElementById('bearish-fvgs').textContent = data.fvgs.bearish.length;
+                document.getElementById('buy-liq').textContent = data.liquidity.buy_side.length;
+                document.getElementById('sell-liq').textContent = data.liquidity.sell_side.length;
+
+                // Update analysis panel
+                updateAnalysisPanel(data);
+
+            } catch (error) {
+                console.error('Error loading analysis:', error);
+            }
+
+            document.getElementById('analysis-loading').classList.add('hidden');
+        }
+
+        function updateAnalysisPanel(data) {
+            const panel = document.getElementById('analysis-panel');
+
+            let html = '';
+
+            // Confluence check
+            const aligned = data.market_structure.htf_bias === data.market_structure.ltf_bias;
+            html += `
+                <div class="flex items-center gap-2 ${aligned ? 'text-green-400' : 'text-yellow-400'}">
+                    <span>${aligned ? '&#10003;' : '&#9888;'}</span>
+                    <span>Bias ${aligned ? 'Aligned' : 'Conflicting'}</span>
+                </div>
+            `;
+
+            // OTE check
+            if (data.fibonacci.in_ote) {
+                html += `
+                    <div class="flex items-center gap-2 text-green-400">
+                        <span>&#10003;</span>
+                        <span>Price in OTE Zone (62-79%)</span>
+                    </div>
+                `;
+            }
+
+            // Premium/Discount
+            if (data.fibonacci.is_discount && data.market_structure.htf_bias === 'bullish') {
+                html += `
+                    <div class="flex items-center gap-2 text-green-400">
+                        <span>&#10003;</span>
+                        <span>Discount Zone for Longs</span>
+                    </div>
+                `;
+            } else if (data.fibonacci.is_premium && data.market_structure.htf_bias === 'bearish') {
+                html += `
+                    <div class="flex items-center gap-2 text-green-400">
+                        <span>&#10003;</span>
+                        <span>Premium Zone for Shorts</span>
+                    </div>
+                `;
+            }
+
+            // Order blocks nearby
+            const bullishOBs = data.order_blocks.bullish.length;
+            const bearishOBs = data.order_blocks.bearish.length;
+            if (bullishOBs > 0 && data.market_structure.htf_bias === 'bullish') {
+                html += `
+                    <div class="flex items-center gap-2 text-blue-400">
+                        <span>&#8226;</span>
+                        <span>${bullishOBs} Bullish OB${bullishOBs > 1 ? 's' : ''} Active</span>
+                    </div>
+                `;
+            }
+            if (bearishOBs > 0 && data.market_structure.htf_bias === 'bearish') {
+                html += `
+                    <div class="flex items-center gap-2 text-blue-400">
+                        <span>&#8226;</span>
+                        <span>${bearishOBs} Bearish OB${bearishOBs > 1 ? 's' : ''} Active</span>
+                    </div>
+                `;
+            }
+
+            // FVGs
+            const bullishFVGs = data.fvgs.bullish.length;
+            const bearishFVGs = data.fvgs.bearish.length;
+            if (bullishFVGs > 0) {
+                html += `
+                    <div class="flex items-center gap-2 text-purple-400">
+                        <span>&#8226;</span>
+                        <span>${bullishFVGs} Bullish FVG${bullishFVGs > 1 ? 's' : ''} Open</span>
+                    </div>
+                `;
+            }
+            if (bearishFVGs > 0) {
+                html += `
+                    <div class="flex items-center gap-2 text-purple-400">
+                        <span>&#8226;</span>
+                        <span>${bearishFVGs} Bearish FVG${bearishFVGs > 1 ? 's' : ''} Open</span>
+                    </div>
+                `;
+            }
+
+            // Liquidity sweeps
+            if (data.liquidity.recent_sweeps > 0) {
+                html += `
+                    <div class="flex items-center gap-2 text-yellow-400">
+                        <span>&#9888;</span>
+                        <span>${data.liquidity.recent_sweeps} Recent Liquidity Sweep${data.liquidity.recent_sweeps > 1 ? 's' : ''}</span>
+                    </div>
+                `;
+            }
+
+            panel.innerHTML = html || '<div class="text-gray-400">No significant levels detected</div>';
+        }
+
+        // Load all pairs overview
+        async function loadPairsOverview() {
+            try {
+                const [pricesRes, analysisRes] = await Promise.all([
+                    fetch('/api/prices'),
+                    fetch('/api/analysis')
+                ]);
+
+                const prices = await pricesRes.json();
+                const analysis = await analysisRes.json();
+
+                // Create price lookup
+                const priceLookup = {};
+                prices.prices.forEach(p => priceLookup[p.symbol] = p);
+
+                // Update table
+                const tbody = document.getElementById('pairs-table');
+                let html = '';
+
+                analysis.analysis.forEach(a => {
+                    const price = priceLookup[a.symbol] || {};
+                    const changeClass = (price.change || 0) >= 0 ? 'bullish' : 'bearish';
+                    const htfClass = a.htf_bias === 'bullish' ? 'bullish' : a.htf_bias === 'bearish' ? 'bearish' : 'neutral';
+                    const ltfClass = a.ltf_bias === 'bullish' ? 'bullish' : a.ltf_bias === 'bearish' ? 'bearish' : 'neutral';
+
+                    html += `
+                        <tr class="border-b border-gray-700 hover:bg-gray-700 cursor-pointer" onclick="selectPair('${a.symbol}')">
+                            <td class="py-2 px-3 font-semibold">${a.symbol}</td>
+                            <td class="py-2 px-3 font-mono">${price.price ? price.price.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 8}) : '-'}</td>
+                            <td class="py-2 px-3 ${changeClass}">${price.change !== undefined ? (price.change >= 0 ? '+' : '') + price.change.toFixed(2) + '%' : '-'}</td>
+                            <td class="py-2 px-3 ${htfClass}">${a.htf_bias.toUpperCase()}</td>
+                            <td class="py-2 px-3 ${ltfClass}">${a.ltf_bias.toUpperCase()}</td>
+                            <td class="py-2 px-3">${a.bullish_obs}/${a.bearish_obs}</td>
+                            <td class="py-2 px-3">${a.bullish_fvgs}/${a.bearish_fvgs}</td>
+                            <td class="py-2 px-3">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-16 bg-gray-600 rounded-full h-2">
+                                        <div class="bg-blue-500 h-2 rounded-full" style="width: ${a.score}%"></div>
+                                    </div>
+                                    <span>${a.score}</span>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                });
+
+                tbody.innerHTML = html;
+
+                // Update price ticker
+                updatePriceTicker(prices.prices);
+
+            } catch (error) {
+                console.error('Error loading pairs overview:', error);
+            }
+        }
+
+        function updatePriceTicker(prices) {
+            const ticker = document.getElementById('price-ticker');
+            let html = '';
+
+            prices.forEach(p => {
+                const changeClass = p.change >= 0 ? 'bullish' : 'bearish';
+                const arrow = p.change >= 0 ? '&#9650;' : '&#9660;';
+                html += `
+                    <div class="bg-gray-800 rounded px-4 py-2 flex-shrink-0 cursor-pointer hover:bg-gray-700" onclick="selectPair('${p.symbol}')">
+                        <div class="text-sm font-semibold">${p.symbol}</div>
+                        <div class="font-mono">${p.price.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 6})}</div>
+                        <div class="text-sm ${changeClass}">${arrow} ${p.change >= 0 ? '+' : ''}${p.change.toFixed(2)}%</div>
+                    </div>
+                `;
+            });
+
+            ticker.innerHTML = html;
+        }
+
+        function selectPair(symbol) {
+            currentSymbol = symbol;
+            document.getElementById('symbol-select').value = symbol;
+            loadCandles();
+            loadAnalysis();
+        }
+
+        // Load session info
+        async function loadSessionInfo() {
+            try {
+                const response = await fetch('/api/session');
+                const data = await response.json();
+
+                let html = `<span class="mr-4">${data.current_time}</span>`;
+                if (data.active_sessions.length > 0) {
+                    html += `<span class="text-green-400">${data.active_sessions.join(', ')}</span>`;
+                } else {
+                    html += '<span class="text-gray-500">No active session</span>';
+                }
+
+                document.getElementById('session-info').innerHTML = html;
+            } catch (error) {
+                console.error('Error loading session:', error);
+            }
+        }
+
+        // WebSocket connections
+        function connectWebSocket() {
+            // Prices WebSocket
+            const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            priceWs = new WebSocket(`${wsProtocol}//${window.location.host}/ws/prices`);
+
+            priceWs.onopen = () => {
+                document.getElementById('connection-status').innerHTML = `
+                    <span class="w-2 h-2 bg-green-500 rounded-full"></span>
+                    <span class="text-sm text-green-400">Connected</span>
+                `;
+            };
+
+            priceWs.onmessage = (event) => {
+                const message = JSON.parse(event.data);
+                if (message.type === 'prices') {
+                    // Update current price if viewing this pair
+                    if (message.data[currentSymbol]) {
+                        const price = message.data[currentSymbol];
+                        document.getElementById('current-price').textContent =
+                            `$${price.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 8 })}`;
+                    }
+                }
+            };
+
+            priceWs.onclose = () => {
+                document.getElementById('connection-status').innerHTML = `
+                    <span class="w-2 h-2 bg-red-500 rounded-full"></span>
+                    <span class="text-sm text-gray-400">Disconnected</span>
+                `;
+                // Reconnect after 5 seconds
+                setTimeout(connectWebSocket, 5000);
+            };
+
+            priceWs.onerror = (error) => {
+                console.error('WebSocket error:', error);
+            };
+        }
+
+        // Event listeners
+        document.getElementById('symbol-select').addEventListener('change', (e) => {
+            currentSymbol = e.target.value;
+            loadCandles();
+            loadAnalysis();
+        });
+
+        document.querySelectorAll('.tf-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.tf-btn').forEach(b => b.classList.replace('bg-blue-600', 'bg-gray-700'));
+                e.target.classList.replace('bg-gray-700', 'bg-blue-600');
+                currentTimeframe = e.target.dataset.tf;
+                loadCandles();
+            });
+        });
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            initChart();
+            loadCandles();
+            loadAnalysis();
+            loadPairsOverview();
+            loadSessionInfo();
+            connectWebSocket();
+
+            // Refresh data periodically
+            setInterval(loadPairsOverview, 30000);  // Every 30 seconds
+            setInterval(loadSessionInfo, 60000);   // Every minute
+        });
+    </script>
+</body>
+</html>
